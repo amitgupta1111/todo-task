@@ -1,16 +1,29 @@
 const mongoose = require('mongoose');
 
-async function connectDB() {
-  const uri = process.env.MONGO_URI?.trim();
+let cachedPromise = null;
 
+async function connectDB() {
+  if (mongoose.connection.readyState === 1) {
+    return mongoose.connection;
+  }
+
+  const uri = process.env.MONGO_URI?.trim();
   if (!uri) {
     throw new Error(
-      'MONGO_URI is missing in backend/.env. Please add your MongoDB connection string and restart the server.'
+      'MONGO_URI is missing in environment variables. Please add your MongoDB connection string.'
     );
   }
 
-  const conn = await mongoose.connect(uri);
-  console.log(`MongoDB connected: ${conn.connection.host}`);
+  if (!cachedPromise) {
+    cachedPromise = mongoose.connect(uri, {
+      bufferCommands: false,
+    }).catch((err) => {
+      cachedPromise = null;
+      throw err;
+    });
+  }
+
+  const conn = await cachedPromise;
   return conn;
 }
 
